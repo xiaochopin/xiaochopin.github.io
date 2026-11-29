@@ -80,6 +80,17 @@
 
   const normalizePath = (p) => p.replace(/\/$/, '') || '/';
 
+  // 站内链接里除了 HTML 页面之外的一切资源（RSS、站点验证文件、图片、压缩包……）。
+  // 这些地址交给浏览器原生处理：SPA 导航会把非 HTML 文档当 HTML 解析，
+  // 取不到 #react-app 就只剩一张白页，而地址栏已经被 pushState 改掉了。
+  const NON_HTML_EXT = /\.(xml|rss|atom|txt|json|js|css|pdf|zip|rar|7z|gz|ico|svg|png|jpe?g|webp|gif|bmp|avif|mp4|webm|mp3|wav|woff2?|ttf|otf)$/i;
+
+  const isNavigableDocument = (url) => {
+    if (NON_HTML_EXT.test(url.pathname)) return false;
+    // 以 / 结尾的目录地址一定由 Jekyll 生成 index.html，可以走 SPA
+    return true;
+  };
+
   const waitForFadeOut = () => new Promise(resolve => {
     requestAnimationFrame(() => setTimeout(resolve, FADE_OUT_DURATION));
   });
@@ -189,6 +200,16 @@
         const [res] = await Promise.all([fetch(fetchUrl), waitScroll]);
         if (curId !== navId.current) return;
 
+        // 兜底：即便入口判断漏掉了某种非 HTML 资源（或服务端 302 到了别处），
+        // 只要响应不是 HTML 就退回浏览器原生跳转，绝不把 XML/JSON 当页面渲染。
+        // 注意只看 content-type，不看 res.redirected：站点存在正常的重定向链接，
+        // 那种情况应当由 SPA 继续跟随，不能因为发生过重定向就整页刷新。
+        const contentType = res.headers.get('content-type') || '';
+        if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+          location.href = url;
+          return;
+        }
+
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         document.title = doc.title;
         // 离开当前页前先销毁评论区实例，避免多次 init 累积
@@ -291,10 +312,14 @@
 
         const href = link.getAttribute('href');
         if (!href || href.startsWith('mailto:') || link.target === '_blank') return;
+        if (link.hasAttribute('download')) return;
 
         // 处理外链：放行
         const targetUrl = new URL(href, location.href);
         if (targetUrl.origin !== location.origin) return;
+
+        // 同源但非 HTML 资源（/feed.xml、站点验证 .txt、图片等）：放行给浏览器
+        if (!isNavigableDocument(targetUrl)) return;
 
         // 同页锚点（含纯哈希）：平滑滚动，不触发加载
         if (targetUrl.hash && normalizePath(targetUrl.pathname) === normalizePath(location.pathname)) {
