@@ -19,5 +19,5 @@ WordPress和Typecho可以使用插件推送，而使用Github Pages的部署的�
     needs: deploy
     steps:
       - name: Trigger ping webhook
-        run: curl -sSf "https://blogscn.fun/blogs/api/ping?rss=你的RSS地址"
+        run: curl -sSf "https:///bimoji.cn/blogs/api/ping?rss=你的RSS地址"
 ```

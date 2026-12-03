@@ -99,4 +99,4 @@ jobs:
     needs: deploy
     steps:
       - name: Trigger ping webhook
-        run: curl -sSf "https://blogscn.fun/blogs/api/ping?rss=https://xiaochopin.github.io/feed.xml"
+        run: curl -sSf "https:///bimoji.cn/blogs/api/ping?rss=https://xiaochopin.github.io/feed.xml"
